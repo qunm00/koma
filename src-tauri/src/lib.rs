@@ -6,7 +6,6 @@ pub mod ticker;
 mod tray;
 mod watcher;
 
-#[cfg(target_os = "macos")]
 mod panel;
 
 use koma_core::{Now, Session, SystemNow, device_id, open_cache, open_memory_cache};
@@ -88,6 +87,7 @@ pub fn run() {
             });
 
             tray::build(&handle)?;
+            panel::init(&handle)?;
             let _ = watcher::start(handle.clone());
             spawn_ticker(handle);
             Ok(())
@@ -164,30 +164,11 @@ pub fn set_tray_countdown(app: &AppHandle, remaining_seconds: Option<u32>) {
 /// Show the popover under the menu bar item. On macOS this is a panel, so it does
 /// not take focus from whatever you were in.
 pub fn show_popover(app: &AppHandle) {
-    #[cfg(target_os = "macos")]
-    {
-        panel::show(app);
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        if let Some(window) = app.get_webview_window("popover") {
-            let _ = window.show();
-            let _ = window.set_focus();
-        }
-    }
+    panel::show(app);
 }
 
 pub fn hide_popover(app: &AppHandle) {
-    #[cfg(target_os = "macos")]
-    {
-        panel::hide(app);
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        if let Some(window) = app.get_webview_window("popover") {
-            let _ = window.hide();
-        }
-    }
+    panel::hide(app);
 }
 
 pub fn show_dashboard(app: &AppHandle) {

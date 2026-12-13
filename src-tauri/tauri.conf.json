@@ -40,7 +40,12 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "icon": ["icons/icon.png"],
-    "category": "Productivity"
+    "icon": [
+      "icons/icon.png"
+    ],
+    "category": "Productivity",
+    "licenseFile": "../LICENSE",
+    "shortDescription": "Menu-bar focus timer with a today and week dashboard",
+    "longDescription": "koma runs focused sessions from the menu bar, records each one as a line in a plain file, and shows what you focused on today and through the week."
   }
 }
