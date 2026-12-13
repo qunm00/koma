@@ -261,12 +261,15 @@ pub fn switch_data_dir(app: &AppHandle, dir: &Path) -> Result<(), String> {
         return Ok(());
     };
     let device = device_id(dir).map_err(|e| e.to_string())?;
+
+    // Lock the cache first, then the sessions: the same order every reader uses,
+    // so a reader and this cannot wedge each other.
+    let mut cache = ctx.cache.lock().map_err(|e| e.to_string())?;
     let mut sessions = ctx.sessions.lock().map_err(|e| e.to_string())?;
+
     let running = sessions.running.clone();
     *sessions = SessionState::new(dir.to_path_buf(), device);
     sessions.running = running;
-
-    let mut cache = ctx.cache.lock().map_err(|e| e.to_string())?;
     *cache = open_cache(&dir.join("cache.db")).map_err(|e| e.to_string())?;
     Ok(())
 }

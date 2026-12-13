@@ -2,7 +2,7 @@
 // rules are tested directly; the caller does the notification and the tray.
 
 use crate::state::SessionState;
-use koma_core::{Now, Session};
+use koma_core::{Now, Session, write_running};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Tick {
@@ -21,6 +21,14 @@ pub fn tick(state: &mut SessionState, now: &dyn Now) -> Tick {
     let Some(running) = state.running.clone() else {
         return Tick::Idle;
     };
+
+    // A clock jump would otherwise leave `started_at` describing a different
+    // day from the one the session really ran on.
+    let mut running = running;
+    if running.reconcile(now) {
+        let _ = write_running(&state.data_dir, &running);
+        state.running = Some(running.clone());
+    }
 
     if !running.is_due(now) {
         return Tick::Counting {
@@ -110,6 +118,30 @@ mod tests {
         assert_eq!(tick(&mut state, &now), Tick::Idle);
 
         assert_eq!(read_log(&state.sessions_dir()).unwrap().sessions.len(), 1);
+    }
+
+    #[test]
+    fn tick_keeps_the_start_time_honest_after_a_clock_jump() {
+        let dir = TempDir::new();
+        let mut state = state(&dir);
+        let now = FakeNow::at("2026-12-13T09:41:07+07:00");
+        start(&mut state, &now);
+
+        now.advance_secs(600);
+        now.jump_wall_back_secs(3600);
+
+        assert_eq!(
+            tick(&mut state, &now),
+            Tick::Counting {
+                remaining_seconds: 900
+            }
+        );
+        // An hour has moved on the clock, so the stored start moved with it, and
+        // the record will still say the session began 600 s before now.
+        assert_eq!(
+            state.running.as_ref().unwrap().started_at,
+            koma_core::wall("2026-12-13T08:41:07+07:00")
+        );
     }
 
     #[test]
