@@ -30,8 +30,10 @@ pub use aggregate::{
     totals_for_week, week_start_of,
 };
 
+pub mod cache;
 pub mod clock;
 
+pub use cache::{CacheError, load_all, open_cache, open_memory_cache, rebuild, refresh};
 pub use clock::{Now, Running, SystemNow};
 
 #[cfg(test)]
