@@ -24,3 +24,7 @@ pub use aggregate::{
     ProjectTotal, WeekGrid, WeekRow, local_day, minutes_of, project_name, totals_for_day,
     totals_for_week, week_start_of,
 };
+
+pub mod clock;
+
+pub use clock::{Now, Running, SystemNow};
