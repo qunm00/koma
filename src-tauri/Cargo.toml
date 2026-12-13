@@ -22,6 +22,7 @@ serde_json.workspace = true
 chrono.workspace = true
 uuid = { version = "1", features = ["v7"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
+notify = "8"
 
 [dev-dependencies]
 koma-core = { path = "../crates/koma-core", features = ["testing"] }

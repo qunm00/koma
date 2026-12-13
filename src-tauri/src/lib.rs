@@ -4,6 +4,7 @@ pub mod commands;
 pub mod state;
 pub mod ticker;
 mod tray;
+mod watcher;
 
 #[cfg(target_os = "macos")]
 mod panel;
@@ -87,6 +88,7 @@ pub fn run() {
             });
 
             tray::build(&handle)?;
+            let _ = watcher::start(handle.clone());
             spawn_ticker(handle);
             Ok(())
         })

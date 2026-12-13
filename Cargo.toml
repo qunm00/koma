@@ -15,3 +15,10 @@ chrono = { version = "0.4", features = ["serde"] }
 [profile.release]
 codegen-units = 1
 lto = true
+
+[profile.dev]
+# Build-script output fills this sandbox's disk; symbols are not worth it here.
+debug = 0
+
+[profile.dev.package."*"]
+debug = false

@@ -48,6 +48,15 @@ pub fn Dashboard() -> impl IntoView {
     Effect::new(move |_| {
         load_today();
         load_week(fallback_monday());
+
+        // Another Mac's sessions arrive through Syncthing, and this window may
+        // be open for hours, so it asks again every few seconds.
+        spawn_local(async move {
+            loop {
+                gloo_timers::future::TimeoutFuture::new(5000).await;
+                load_today();
+            }
+        });
     });
 
     let shift_week = move |days: i64| {
