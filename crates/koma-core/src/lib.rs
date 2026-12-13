@@ -3,9 +3,11 @@
 //! natively and used directly by the Leptos views.
 
 pub mod paths;
+pub mod presets;
 pub mod running;
 pub mod session;
 
+pub use presets::{Preset, read_presets, remove_preset, upsert_preset, write_presets};
 pub use running::{Resume, clear_running, device_id, read_running, resume, write_running};
 pub use session::{End, RecordError, Session, VERSION};
 
