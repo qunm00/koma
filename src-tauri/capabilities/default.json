@@ -1,0 +1,14 @@
+{
+  "identifier": "default",
+  "description": "Window control for the popover and the dashboard.",
+  "windows": ["popover", "dashboard"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-hide",
+    "core:window:allow-show",
+    "core:window:allow-set-focus",
+    "core:window:allow-close",
+    "notification:default",
+    "dialog:default"
+  ]
+}

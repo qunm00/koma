@@ -7,6 +7,7 @@ pub mod presets;
 pub mod running;
 pub mod session;
 
+pub use paths::{cache_path, device_path, presets_path, running_path, sessions_dir};
 pub use presets::{Preset, read_presets, remove_preset, upsert_preset, write_presets};
 pub use running::{Resume, clear_running, device_id, read_running, resume, write_running};
 pub use session::{End, RecordError, Session, VERSION};
@@ -34,9 +35,9 @@ pub mod cache;
 pub mod clock;
 
 pub use cache::{CacheError, load_all, open_cache, open_memory_cache, rebuild, refresh};
-pub use clock::{Now, Running, SystemNow};
+pub use clock::{Now, Running, SystemNow, remaining_seconds};
 
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 pub mod testdir;
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 pub mod testing;

@@ -16,6 +16,14 @@ pub trait Now {
     fn mono_millis(&self) -> u64;
 }
 
+/// The countdown number for a remaining duration, rounded up. A countdown that
+/// truncates drops its display half a second after the tick; rounding up keeps
+/// `25:00` on screen for the whole first second and `0:01` for the whole last.
+pub fn remaining_seconds(left: Duration) -> u32 {
+    let seconds = left.as_millis().div_ceil(1000);
+    seconds.min(u128::from(u32::MAX)) as u32
+}
+
 /// The real clocks.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct SystemNow;
@@ -232,6 +240,15 @@ mod tests {
         assert!(!r.is_due(&now));
         now.advance_secs(1);
         assert!(r.is_due(&now));
+    }
+
+    #[test]
+    fn the_countdown_number_rounds_up_so_it_changes_once_a_second() {
+        assert_eq!(remaining_seconds(Duration::from_secs(1500)), 1500);
+        assert_eq!(remaining_seconds(Duration::from_millis(1_499_500)), 1500);
+        assert_eq!(remaining_seconds(Duration::from_millis(1_498_600)), 1499);
+        assert_eq!(remaining_seconds(Duration::from_millis(1)), 1);
+        assert_eq!(remaining_seconds(Duration::ZERO), 0);
     }
 
     #[test]

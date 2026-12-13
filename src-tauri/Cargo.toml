@@ -1,0 +1,27 @@
+[package]
+name = "koma"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+description = "Menu-bar focus timer with a today and week dashboard."
+
+[lib]
+name = "koma"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2.12", features = ["tray-icon", "image-png"] }
+tauri-plugin-notification = "2"
+tauri-plugin-dialog = "2"
+koma-core = { path = "../crates/koma-core" }
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+uuid = { version = "1", features = ["v7"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+
+[dev-dependencies]
+koma-core = { path = "../crates/koma-core", features = ["testing"] }

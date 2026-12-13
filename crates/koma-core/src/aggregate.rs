@@ -2,17 +2,18 @@
 
 use crate::session::Session;
 use chrono::{Datelike, NaiveDate};
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// One project's total for a day.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProjectTotal {
     pub project: String,
     pub seconds: u32,
 }
 
 /// One project's row in the week grid.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WeekRow {
     pub project: String,
     /// Minutes per day, Monday first.
@@ -21,7 +22,7 @@ pub struct WeekRow {
 }
 
 /// One Monday-to-Sunday week.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WeekGrid {
     pub week_start: NaiveDate,
     pub rows: Vec<WeekRow>,

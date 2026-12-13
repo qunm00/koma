@@ -28,6 +28,14 @@ impl FakeNow {
         self.mono.set(self.mono.get() + seconds * 1000);
     }
 
+    /// Less than a second, for a test that ticks twice inside one second.
+    pub fn advance_millis(&self, millis: u64) {
+        self.wall.set(
+            self.wall.get() + chrono::Duration::milliseconds(millis.min(i64::MAX as u64) as i64),
+        );
+        self.mono.set(self.mono.get() + millis);
+    }
+
     pub fn jump_wall_back_secs(&self, seconds: i64) {
         self.wall
             .set(self.wall.get() - chrono::Duration::seconds(seconds));
