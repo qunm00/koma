@@ -13,3 +13,7 @@ use chrono::{DateTime, FixedOffset};
 pub fn wall(text: &str) -> DateTime<FixedOffset> {
     DateTime::parse_from_rfc3339(text).expect("a valid RFC 3339 timestamp")
 }
+
+pub mod log;
+
+pub use log::{LoadedLog, append_session, device_file_name, read_log};
