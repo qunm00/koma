@@ -1,0 +1,15 @@
+//! koma-core: the session record, the append-only log, the clock, and the
+//! aggregation. It builds for the host and for wasm32, so its rules are tested
+//! natively and used directly by the Leptos views.
+
+pub mod session;
+
+pub use session::{End, RecordError, Session, VERSION};
+
+use chrono::{DateTime, FixedOffset};
+
+/// Parse a wall-clock timestamp with its offset. Panics on a bad literal, which
+/// is what a fixture wants.
+pub fn wall(text: &str) -> DateTime<FixedOffset> {
+    DateTime::parse_from_rfc3339(text).expect("a valid RFC 3339 timestamp")
+}

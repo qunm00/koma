@@ -1,0 +1,11 @@
+[package]
+name = "koma-core"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+description = "The session record, log, clock, and aggregation for koma."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
