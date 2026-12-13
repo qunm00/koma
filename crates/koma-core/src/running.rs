@@ -1,7 +1,9 @@
 // The session that is running right now, on disk so a quit cannot lose it.
 
 use crate::clock::{Now, Running};
-use crate::paths::{device_path, running_path};
+#[cfg(feature = "device")]
+use crate::paths::device_path;
+use crate::paths::running_path;
 use crate::session::{End, Session, VERSION};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -121,7 +123,9 @@ fn rebased(stored: StoredRunning, now: &dyn Now) -> Running {
 }
 
 /// The device id, created on first use. It lives beside the cache, never in the
-/// synced folder, so two Macs never share one.
+/// synced folder, so two Macs never share one. Off in the browser build, which
+/// never mints one.
+#[cfg(feature = "device")]
 pub fn device_id(app_dir: &Path) -> io::Result<String> {
     let path = device_path(app_dir);
     if let Ok(text) = fs::read_to_string(&path)

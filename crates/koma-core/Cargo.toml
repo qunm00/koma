@@ -9,9 +9,14 @@ description = "The session record, log, clock, and aggregation for koma."
 serde.workspace = true
 serde_json.workspace = true
 chrono.workspace = true
-uuid = { version = "1", features = ["v4", "v7"] }
-rusqlite = { version = "0.32", features = ["bundled"] }
+uuid = { version = "1", features = ["v4"], optional = true }
+rusqlite = { version = "0.32", features = ["bundled"], optional = true }
 
 [features]
+default = ["cache", "device"]
+# The SQLite cache. Off for the wasm build, which cannot compile C.
+cache = ["dep:rusqlite"]
+# The per-install device id. Needs randomness, which wasm does not have.
+device = ["dep:uuid"]
 # Test doubles for the crates that depend on this one.
 testing = []

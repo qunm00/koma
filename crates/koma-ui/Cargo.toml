@@ -1,0 +1,24 @@
+[package]
+name = "koma-ui"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+description = "The koma windows: the popover and the dashboard."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+koma-core = { path = "../koma-core", default-features = false }
+leptos = { version = "0.8", features = ["csr"] }
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+gloo-timers = { version = "0.3", features = ["futures"] }
+
+[target."cfg(target_arch = \"wasm32\")".dependencies]
+wasm-bindgen = "0.2"
+console_error_panic_hook = "0.1"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["Window", "Location", "Document"] }
