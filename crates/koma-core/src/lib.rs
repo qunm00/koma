@@ -17,3 +17,10 @@ pub fn wall(text: &str) -> DateTime<FixedOffset> {
 pub mod log;
 
 pub use log::{LoadedLog, append_session, device_file_name, read_log};
+
+pub mod aggregate;
+
+pub use aggregate::{
+    ProjectTotal, WeekGrid, WeekRow, local_day, minutes_of, project_name, totals_for_day,
+    totals_for_week, week_start_of,
+};
