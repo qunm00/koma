@@ -2,8 +2,11 @@
 //! aggregation. It builds for the host and for wasm32, so its rules are tested
 //! natively and used directly by the Leptos views.
 
+pub mod paths;
+pub mod running;
 pub mod session;
 
+pub use running::{Resume, clear_running, device_id, read_running, resume, write_running};
 pub use session::{End, RecordError, Session, VERSION};
 
 use chrono::{DateTime, FixedOffset};
@@ -28,3 +31,8 @@ pub use aggregate::{
 pub mod clock;
 
 pub use clock::{Now, Running, SystemNow};
+
+#[cfg(test)]
+pub mod testdir;
+#[cfg(test)]
+pub mod testing;

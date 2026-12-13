@@ -83,8 +83,8 @@ fn log_files(sessions_dir: &Path) -> io::Result<Vec<PathBuf>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testdir::TempDir;
     use crate::{End, wall};
-    use std::path::PathBuf;
 
     #[test]
     fn appends_one_line_and_never_rewrites_the_file() {
@@ -168,35 +168,5 @@ mod tests {
             target_seconds: 1500,
             end: End::Completed,
         }
-    }
-
-    struct TempDir(PathBuf);
-
-    impl TempDir {
-        fn new() -> Self {
-            let path = std::env::temp_dir().join(format!(
-                "koma-test-{}-{}",
-                std::process::id(),
-                next_id()
-            ));
-            fs::create_dir_all(&path).unwrap();
-            TempDir(path)
-        }
-
-        fn path(&self) -> &Path {
-            &self.0
-        }
-    }
-
-    impl Drop for TempDir {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
-    }
-
-    fn next_id() -> u64 {
-        use std::sync::atomic::{AtomicU64, Ordering};
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-        NEXT.fetch_add(1, Ordering::Relaxed)
     }
 }

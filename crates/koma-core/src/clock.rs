@@ -42,8 +42,11 @@ pub struct Running {
     pub started_at: DateTime<FixedOffset>,
     /// At least one second. A zero-second target is not a session.
     pub target_seconds: u32,
+    /// The monotonic clock when this process took the session over.
     pub started_mono: u64,
-    pub deadline_mono: u64,
+    /// Time already spent before this process took over, which is what a session
+    /// resumed after a quit carries. Zero for a session started here.
+    pub elapsed_offset_ms: u64,
 }
 
 impl Running {
@@ -65,17 +68,20 @@ impl Running {
             started_at: now.wall(),
             target_seconds,
             started_mono,
-            deadline_mono: started_mono + u64::from(target_seconds) * 1000,
+            elapsed_offset_ms: 0,
         }
     }
 
     fn elapsed_millis(&self, now: &dyn Now) -> u64 {
-        now.mono_millis().saturating_sub(self.started_mono)
+        self.elapsed_offset_ms
+            .saturating_add(now.mono_millis().saturating_sub(self.started_mono))
     }
 
     /// Time left, never negative.
     pub fn remaining(&self, now: &dyn Now) -> Duration {
-        Duration::from_millis(self.deadline_mono.saturating_sub(now.mono_millis()))
+        Duration::from_millis(
+            (u64::from(self.target_seconds) * 1000).saturating_sub(self.elapsed_millis(now)),
+        )
     }
 
     /// Seconds to record if the session ends now, never more than the target.
@@ -85,7 +91,7 @@ impl Running {
     }
 
     pub fn is_due(&self, now: &dyn Now) -> bool {
-        now.mono_millis() >= self.deadline_mono
+        self.elapsed_millis(now) >= u64::from(self.target_seconds) * 1000
     }
 
     /// The wall time this session ends. After `reconcile` this stays true even
@@ -140,43 +146,8 @@ impl Running {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::FakeNow;
     use crate::wall;
-    use std::cell::Cell;
-
-    struct FakeNow {
-        wall: Cell<DateTime<FixedOffset>>,
-        mono: Cell<u64>,
-    }
-
-    impl FakeNow {
-        fn at(text: &str) -> FakeNow {
-            FakeNow {
-                wall: Cell::new(wall(text)),
-                mono: Cell::new(0),
-            }
-        }
-
-        fn advance_secs(&self, seconds: u64) {
-            self.wall
-                .set(self.wall.get() + chrono::Duration::seconds(seconds as i64));
-            self.mono.set(self.mono.get() + seconds * 1000);
-        }
-
-        fn jump_wall_back_secs(&self, seconds: i64) {
-            self.wall
-                .set(self.wall.get() - chrono::Duration::seconds(seconds));
-        }
-    }
-
-    impl Now for FakeNow {
-        fn wall(&self) -> DateTime<FixedOffset> {
-            self.wall.get()
-        }
-
-        fn mono_millis(&self) -> u64 {
-            self.mono.get()
-        }
-    }
 
     fn running(now: &FakeNow) -> Running {
         Running::new(
