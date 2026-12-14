@@ -27,7 +27,22 @@ pub fn popover_origin(
 #[cfg(target_os = "macos")]
 mod macos {
     use super::popover_origin;
-    use tauri::{AppHandle, Manager};
+    use tauri::{AppHandle, Manager, Position, Size};
+    use tauri_nspanel::ManagerExt;
+
+    /// Tray and window rectangles arrive as either physical or logical pixels.
+    /// Return the three numbers the placement needs, in whichever unit they came.
+    fn rect_parts(rect: tauri::Rect) -> (f64, f64, f64) {
+        let (x, y) = match rect.position {
+            Position::Physical(p) => (f64::from(p.x), f64::from(p.y)),
+            Position::Logical(p) => (p.x, p.y),
+        };
+        let height = match rect.size {
+            Size::Physical(s) => f64::from(s.height),
+            Size::Logical(s) => s.height,
+        };
+        (x, y, height)
+    }
 
     pub fn show(app: &AppHandle) {
         let Some(window) = app.get_webview_window("popover") else {
@@ -37,6 +52,8 @@ mod macos {
         if let Some(tray) = app.tray_by_id(crate::tray::TRAY_ID)
             && let Ok(Some(rect)) = tray.rect()
         {
+            let (tray_x, tray_y, tray_height) = rect_parts(rect);
+
             let size = window
                 .outer_size()
                 .map(|s| (f64::from(s.width), f64::from(s.height)))
@@ -48,13 +65,7 @@ mod macos {
                 .map(|m| f64::from(m.size().width) / m.scale_factor())
                 .unwrap_or(1512.0);
 
-            let (x, y) = popover_origin(
-                f64::from(rect.position.x),
-                f64::from(rect.position.y),
-                f64::from(rect.size.height),
-                size.0,
-                screen_width,
-            );
+            let (x, y) = popover_origin(tray_x, tray_y, tray_height, size.0, screen_width);
             let _ = window.set_position(tauri::PhysicalPosition::new(x as i32, y as i32));
         }
 
