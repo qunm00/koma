@@ -51,7 +51,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
         })
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click { .. } = event {
-                super::show_popover(tray.app_handle());
+                super::toggle_popover(tray.app_handle());
             }
         })
         .build(app)?;

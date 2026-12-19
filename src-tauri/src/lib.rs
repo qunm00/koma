@@ -98,6 +98,17 @@ pub fn run() {
 
             tray::build(&handle)?;
             panel::init(&handle)?;
+
+            // Clicking anywhere else closes the popover, the way every menu bar
+            // item behaves.
+            if let Some(window) = handle.get_webview_window("popover") {
+                let app = handle.clone();
+                window.on_window_event(move |event| {
+                    if let tauri::WindowEvent::Focused(false) = event {
+                        hide_popover(&app);
+                    }
+                });
+            }
             let _ = watcher::start(handle.clone());
             spawn_ticker(handle);
             Ok(())
@@ -175,6 +186,11 @@ pub fn set_tray_countdown(app: &AppHandle, remaining_seconds: Option<u32>) {
 /// not take focus from whatever you were in.
 pub fn show_popover(app: &AppHandle) {
     panel::show(app);
+}
+
+/// The tray click: open the popover, or put it away when it is already open.
+pub fn toggle_popover(app: &AppHandle) {
+    panel::toggle(app);
 }
 
 pub fn hide_popover(app: &AppHandle) {
