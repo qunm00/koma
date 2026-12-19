@@ -23,6 +23,9 @@ pub struct AppCtx {
     pub app: AppHandle,
     pub sessions: Mutex<SessionState>,
     pub cache: Mutex<rusqlite::Connection>,
+    /// The watcher on the current data folder. Held here so switching folders
+    /// can drop it and start another.
+    pub watcher: Mutex<Option<watcher::FolderWatcher>>,
 }
 
 impl AppCtx {
@@ -90,10 +93,19 @@ pub fn run() {
             let cache_path = data_dir.join("cache.db");
             let cache = open_cache(&cache_path).or_else(|_| open_memory_cache())?;
 
+            let watch = watcher::FolderWatcher::start(&data_dir, {
+                let app = handle.clone();
+                move || {
+                    let _ = app.emit("sessions-changed", ());
+                }
+            })
+            .ok();
+
             app.manage(AppCtx {
                 app: handle.clone(),
                 sessions: Mutex::new(session_state),
                 cache: Mutex::new(cache),
+                watcher: Mutex::new(watch),
             });
 
             tray::build(&handle)?;
@@ -111,7 +123,6 @@ pub fn run() {
                     }
                 });
             }
-            let _ = watcher::start(handle.clone());
             spawn_ticker(handle);
             Ok(())
         })
@@ -327,6 +338,20 @@ pub fn switch_data_dir(app: &AppHandle, dir: &Path) -> Result<(), String> {
     *sessions = SessionState::new(dir.to_path_buf(), device);
     sessions.running = running;
     *cache = open_cache(&dir.join("cache.db")).map_err(|e| e.to_string())?;
+    drop(cache);
+    drop(sessions);
+
+    // The old watcher points at the old folder. Drop it and watch the new one,
+    // so a Syncthing folder picked here is live at once.
+    if let Ok(mut slot) = ctx.watcher.lock() {
+        *slot = None;
+        let app = app.clone();
+        *slot = watcher::FolderWatcher::start(dir, move || {
+            let _ = app.emit("sessions-changed", ());
+        })
+        .ok();
+    }
+
     Ok(())
 }
 

@@ -5,7 +5,6 @@
 use notify::{RecursiveMode, Watcher};
 use std::path::Path;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager};
 
 /// True for the files another process, or another Mac through Syncthing, can
 /// legitimately change.
@@ -21,53 +20,53 @@ pub fn should_refresh(path: &Path) -> bool {
     name.starts_with("presets") && name.ends_with(".json") && !name.ends_with(".tmp")
 }
 
-/// Start watching. The watcher lives in the thread that reads its events, so it
-/// stays alive for as long as the app does.
-pub fn start(app: AppHandle) -> notify::Result<()> {
-    let data_dir = app
-        .try_state::<crate::AppCtx>()
-        .map(|ctx| ctx.data_dir())
-        .unwrap_or_default();
+/// A watcher on one folder. Dropping it stops the watch and ends its thread,
+/// which is what lets the app move to another folder without leaking a watcher.
+pub struct FolderWatcher {
+    _watcher: notify::RecommendedWatcher,
+}
 
-    if data_dir.as_os_str().is_empty() {
-        return Ok(());
-    }
+impl FolderWatcher {
+    /// Start watching `data_dir` and call `on_change` after a burst of changes
+    /// settles.
+    pub fn start<F>(data_dir: &Path, on_change: F) -> notify::Result<FolderWatcher>
+    where
+        F: Fn() + Send + 'static,
+    {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let mut watcher = notify::recommended_watcher(move |event| {
+            let _ = tx.send(event);
+        })?;
+        watcher.watch(data_dir, RecursiveMode::Recursive)?;
 
-    let (tx, rx) = std::sync::mpsc::channel();
-    let mut watcher = notify::recommended_watcher(move |event| {
-        let _ = tx.send(event);
-    })?;
-    watcher.watch(&data_dir, RecursiveMode::Recursive)?;
+        std::thread::spawn(move || {
+            while let Ok(event) = rx.recv() {
+                let Ok(event) = event else {
+                    continue;
+                };
+                if !event.paths.iter().any(|path| should_refresh(path)) {
+                    continue;
+                }
 
-    std::thread::spawn(move || {
-        // Moved into this thread so the watcher is not dropped.
-        let _watcher = watcher;
+                // A sync client writes a folder in bursts; wait for it to settle.
+                std::thread::sleep(Duration::from_millis(500));
+                while rx.try_recv().is_ok() {}
 
-        while let Ok(event) = rx.recv() {
-            let Ok(event) = event else {
-                continue;
-            };
-            if !event.paths.iter().any(|path| should_refresh(path)) {
-                continue;
+                on_change();
             }
+        });
 
-            // A sync client writes a folder in bursts; wait for it to settle.
-            std::thread::sleep(Duration::from_millis(500));
-            while rx.try_recv().is_ok() {}
-
-            // The views poll on their own schedule, so this event is a hint, not
-            // the only path to a redraw.
-            let _ = app.emit("sessions-changed", ());
-        }
-    });
-
-    Ok(())
+        Ok(FolderWatcher { _watcher: watcher })
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::should_refresh;
+    use super::{FolderWatcher, should_refresh};
+    use koma_core::testdir::TempDir;
     use std::path::Path;
+    use std::sync::mpsc;
+    use std::time::Duration;
 
     #[test]
     fn only_session_and_preset_files_trigger_a_refresh() {
@@ -88,5 +87,50 @@ mod tests {
         assert!(!should_refresh(Path::new("presets.json.tmp")));
         assert!(!should_refresh(Path::new("device.json")));
         assert!(!should_refresh(Path::new("sessions")));
+    }
+
+    #[test]
+    fn a_new_line_in_the_watched_folder_calls_back() {
+        let dir = TempDir::new();
+        let (tx, rx) = mpsc::channel();
+        let _watcher = FolderWatcher::start(dir.path(), move || {
+            let _ = tx.send(());
+        })
+        .unwrap();
+
+        // Let inotify register before the file appears.
+        std::thread::sleep(Duration::from_millis(200));
+        std::fs::write(dir.path().join("sessions-aaaa.jsonl"), "{}\n").unwrap();
+
+        assert!(rx.recv_timeout(Duration::from_secs(3)).is_ok());
+    }
+
+    #[test]
+    fn a_watcher_moved_to_another_folder_sees_the_new_folder() {
+        let old = TempDir::new();
+        let new = TempDir::new();
+        let (tx, rx) = mpsc::channel();
+
+        let first = FolderWatcher::start(old.path(), {
+            let tx = tx.clone();
+            move || {
+                let _ = tx.send("old");
+            }
+        })
+        .unwrap();
+
+        // Move the watch, the way switching the data folder does.
+        drop(first);
+        let _second = FolderWatcher::start(new.path(), move || {
+            let _ = tx.send("new");
+        })
+        .unwrap();
+
+        std::thread::sleep(Duration::from_millis(200));
+        // A write in the old folder must not be heard any more.
+        std::fs::write(old.path().join("sessions-old.jsonl"), "{}\n").unwrap();
+        std::fs::write(new.path().join("sessions-new.jsonl"), "{}\n").unwrap();
+
+        assert_eq!(rx.recv_timeout(Duration::from_secs(3)).ok(), Some("new"));
     }
 }
