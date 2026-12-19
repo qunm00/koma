@@ -78,15 +78,11 @@ mod macos {
         }
     }
 
-    /// A menu bar item toggles: the second click puts the popover away.
-    pub fn toggle(app: &AppHandle) {
-        if let Ok(panel) = app.get_webview_panel("popover")
-            && panel.is_visible()
-        {
-            panel.hide();
-            return;
-        }
-        show(app);
+    /// Whether the popover is on screen right now.
+    pub fn is_visible(app: &AppHandle) -> bool {
+        app.get_webview_panel("popover")
+            .map(|panel| panel.is_visible())
+            .unwrap_or(false)
     }
 
     pub fn hide(app: &AppHandle) {
@@ -137,7 +133,7 @@ mod macos {
 }
 
 #[cfg(target_os = "macos")]
-pub use macos::{hide, init, show, toggle};
+pub use macos::{hide, init, is_visible, show};
 
 #[cfg(not(target_os = "macos"))]
 mod other {
@@ -150,16 +146,10 @@ mod other {
         }
     }
 
-    /// A menu bar item toggles: the second click puts the popover away.
-    pub fn toggle(app: &AppHandle) {
-        if let Some(window) = app.get_webview_window("popover") {
-            if window.is_visible().unwrap_or(false) {
-                let _ = window.hide();
-            } else {
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
-        }
+    pub fn is_visible(app: &AppHandle) -> bool {
+        app.get_webview_window("popover")
+            .and_then(|window| window.is_visible().ok())
+            .unwrap_or(false)
     }
 
     pub fn hide(app: &AppHandle) {
@@ -174,7 +164,7 @@ mod other {
 }
 
 #[cfg(not(target_os = "macos"))]
-pub use other::{hide, init, show, toggle};
+pub use other::{hide, init, is_visible, show};
 
 #[cfg(test)]
 mod tests {

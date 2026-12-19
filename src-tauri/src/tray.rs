@@ -6,7 +6,7 @@
 use std::time::Duration;
 use tauri::AppHandle;
 use tauri::menu::{Menu, MenuItem};
-use tauri::tray::{TrayIconBuilder, TrayIconEvent};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
 pub const TRAY_ID: &str = "koma";
 pub const OPEN_DASHBOARD: &str = "open-dashboard";
@@ -50,7 +50,14 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click { .. } = event {
+            // Left click toggles the popover. Right click belongs to the menu,
+            // which the tray shows on its own.
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
                 super::toggle_popover(tray.app_handle());
             }
         })

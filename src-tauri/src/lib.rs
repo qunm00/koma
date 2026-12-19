@@ -104,7 +104,9 @@ pub fn run() {
             if let Some(window) = handle.get_webview_window("popover") {
                 let app = handle.clone();
                 window.on_window_event(move |event| {
-                    if let tauri::WindowEvent::Focused(false) = event {
+                    if let tauri::WindowEvent::Focused(false) = event
+                        && !shown_within(Duration::from_millis(400))
+                    {
                         hide_popover(&app);
                     }
                 });
@@ -184,13 +186,41 @@ pub fn set_tray_countdown(app: &AppHandle, remaining_seconds: Option<u32>) {
 
 /// Show the popover under the menu bar item. On macOS this is a panel, so it does
 /// not take focus from whatever you were in.
+/// When the popover was last put on screen. A tray click that opens the popover
+/// also delivers a focus-loss event from the state before it opened, so a
+/// focus-loss this soon after showing is not the user clicking away.
+fn last_shown() -> &'static Mutex<Option<std::time::Instant>> {
+    static LAST_SHOWN: std::sync::OnceLock<Mutex<Option<std::time::Instant>>> =
+        std::sync::OnceLock::new();
+    LAST_SHOWN.get_or_init(|| Mutex::new(None))
+}
+
+fn note_shown() {
+    if let Ok(mut stamp) = last_shown().lock() {
+        *stamp = Some(std::time::Instant::now());
+    }
+}
+
+fn shown_within(settle: Duration) -> bool {
+    last_shown()
+        .lock()
+        .ok()
+        .and_then(|stamp| *stamp)
+        .is_some_and(|at| at.elapsed() < settle)
+}
+
 pub fn show_popover(app: &AppHandle) {
+    note_shown();
     panel::show(app);
 }
 
 /// The tray click: open the popover, or put it away when it is already open.
 pub fn toggle_popover(app: &AppHandle) {
-    panel::toggle(app);
+    if panel::is_visible(app) {
+        panel::hide(app);
+        return;
+    }
+    show_popover(app);
 }
 
 pub fn hide_popover(app: &AppHandle) {
