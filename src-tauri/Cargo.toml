@@ -28,5 +28,5 @@ notify = "8"
 koma-core = { path = "../crates/koma-core", features = ["testing"] }
 
 [target."cfg(target_os = \"macos\")".dependencies]
-tauri = { version = "2.12", features = ["tray-icon", "image-png", "macos-private-api"] }
+tauri = { version = "2.12", features = ["tray-icon", "image-png"] }
 tauri-nspanel = "2"

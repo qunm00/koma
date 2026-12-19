@@ -52,9 +52,17 @@ struct Settings {
 }
 
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_dialog::init());
+
+    // The panel plugin manages the state that `to_panel` and
+    // `get_webview_panel` read, so it must be registered before this app's own
+    // setup runs.
+    #[cfg(target_os = "macos")]
+    let builder = builder.plugin(tauri_nspanel::init());
+
+    builder
         .setup(|app| {
             let handle = app.handle().clone();
 
