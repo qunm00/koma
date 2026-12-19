@@ -60,7 +60,9 @@ pub fn run() {
 
             // No Dock icon: koma lives in the menu bar.
             #[cfg(target_os = "macos")]
-            handle.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            {
+                let _ = handle.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            }
 
             let data_dir = resolve_data_dir(&handle);
             let device = device_id(&data_dir).unwrap_or_else(|_| "unknown0".to_string());

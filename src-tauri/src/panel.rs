@@ -109,7 +109,7 @@ mod macos {
         };
         let panel = window.to_panel::<PopoverPanel>()?;
 
-        panel.set_style_mask(StyleMask::empty().nonactivating_panel().value());
+        let _ = panel.set_style_mask(StyleMask::empty().nonactivating_panel().value());
         panel.set_level(PanelLevel::PopUpMenu.value());
         panel.set_collection_behavior(
             CollectionBehavior::new()
