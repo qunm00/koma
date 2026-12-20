@@ -47,5 +47,13 @@
     "licenseFile": "../LICENSE",
     "shortDescription": "Menu-bar focus timer with a today and week dashboard",
     "longDescription": "koma runs focused sessions from the menu bar, records each one as a line in a plain file, and shows what you focused on today and through the week."
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "PENDING_GENERATE_WITH_TAURI_SIGNER",
+      "endpoints": [
+        "https://github.com/qunm00/koma/releases/latest/download/latest.json"
+      ]
+    }
   }
 }

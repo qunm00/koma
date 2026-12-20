@@ -4,6 +4,7 @@ pub mod commands;
 pub mod state;
 pub mod ticker;
 mod tray;
+mod update;
 mod watcher;
 
 mod panel;
@@ -57,7 +58,8 @@ struct Settings {
 pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_dialog::init());
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build());
 
     // The panel plugin manages the state that `to_panel` and
     // `get_webview_panel` read, so it must be registered before this app's own
@@ -88,6 +90,20 @@ pub fn run() {
             }
             if session_state.running.is_some() {
                 set_tray_countdown(&handle, Some(remaining_seconds(&session_state, &now)));
+            }
+
+            // Install a newer release in place and restart. A running session
+            // skips the check for this launch, so the restart cannot cut it.
+            #[cfg(not(debug_assertions))]
+            if update::should_check(session_state.running.is_some()) {
+                let update_handle = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    match update::check_and_install(&update_handle).await {
+                        Ok(true) => update_handle.restart(),
+                        Ok(false) => {}
+                        Err(e) => eprintln!("update: {e}"),
+                    }
+                });
             }
 
             let cache_path = data_dir.join("cache.db");
