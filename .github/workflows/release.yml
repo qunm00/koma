@@ -1,0 +1,133 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build and publish
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  macos:
+    # Apple Silicon runner. The bundle is arm64 only; Tauri does not
+    # cross-compile desktop bundles, so an Intel build needs its own job.
+    runs-on: macos-latest
+    environment: release
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+
+      - name: Cache the Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "."
+
+      - name: Install Trunk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: trunk
+
+      - name: Install the Tauri CLI
+        uses: taiki-e/install-action@v2
+        with:
+          tool: tauri-cli
+
+      - name: Run the gates
+        run: bash scripts/verify.sh
+
+      - name: Refuse to publish an unconfigured or mislabelled tree
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::Set the repository secret TAURI_SIGNING_PRIVATE_KEY on the release environment. Make a key pair with: cargo tauri signer generate -w ~/.tauri/koma.key"
+            exit 1
+          fi
+          if grep -q "PENDING_GENERATE_WITH" src-tauri/tauri.conf.json; then
+            echo "::error::src-tauri/tauri.conf.json still holds the placeholder pubkey. Paste the public key that cargo tauri signer generate printed into plugins.updater.pubkey."
+            exit 1
+          fi
+          APP_VERSION=$(jq -r .version src-tauri/tauri.conf.json)
+          if [ "v$APP_VERSION" != "$TAG" ]; then
+            echo "::error::The tag is $TAG but src-tauri/tauri.conf.json says $APP_VERSION. A tag that disagrees with the app version makes every install download the same update forever."
+            exit 1
+          fi
+
+      - name: Build the app bundle
+        env:
+          APPLE_SIGNING_IDENTITY: "-"
+          MACOSX_DEPLOYMENT_TARGET: "13.0"
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: cargo tauri build --config src-tauri/tauri.release.conf.json
+
+      - name: Make sure that the bundle is complete
+        run: |
+          APP="src-tauri/target/release/bundle/macos/koma.app"
+          test -d "$APP"
+          EXEC=$(plutil -extract CFBundleExecutable raw "$APP/Contents/Info.plist")
+          test -x "$APP/Contents/MacOS/$EXEC"
+          echo "Bundle executable: $EXEC"
+          lipo -info "$APP/Contents/MacOS/$EXEC" | grep -q arm64
+          codesign --verify --strict "$APP"
+
+      - name: Package and hash
+        run: |
+          APP="src-tauri/target/release/bundle/macos/koma.app"
+          ditto -c -k --keepParent "$APP" koma.app.zip
+          shasum -a 256 koma.app.zip > koma.app.zip.sha256
+          cp src-tauri/target/release/bundle/macos/koma.app.tar.gz koma.app.tar.gz
+          cp src-tauri/target/release/bundle/macos/koma.app.tar.gz.sig koma.app.tar.gz.sig
+          DMG=$(ls src-tauri/target/release/bundle/dmg/koma_*.dmg | head -1)
+          test -f "$DMG"
+          echo "DMG=$DMG" >> "$GITHUB_ENV"
+          cat koma.app.zip.sha256
+          unzip -l koma.app.zip | grep -q "koma.app/Contents/Info.plist"
+
+      - name: Write the update manifest
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          VERSION=$(jq -r .version src-tauri/tauri.conf.json)
+          SIGNATURE=$(cat koma.app.tar.gz.sig)
+          URL="https://github.com/qunm00/koma/releases/download/$TAG/koma.app.tar.gz"
+          jq -n \
+            --arg version "$VERSION" \
+            --arg notes "koma $TAG" \
+            --arg pub_date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg signature "$SIGNATURE" \
+            --arg url "$URL" \
+            '{version: $version, notes: $notes, pub_date: $pub_date,
+              platforms: {"darwin-aarch64": {signature: $signature, url: $url}}}' \
+            > latest.json
+          cat latest.json
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          FILES="koma.app.zip koma.app.zip.sha256 koma.app.tar.gz koma.app.tar.gz.sig $DMG latest.json"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" $FILES --clobber
+          else
+            gh release create "$TAG" $FILES \
+              --title "$TAG" --generate-notes --verify-tag
+          fi
