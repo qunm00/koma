@@ -81,7 +81,7 @@ jobs:
 
       - name: Make sure that the bundle is complete
         run: |
-          APP="src-tauri/target/release/bundle/macos/koma.app"
+          APP="target/release/bundle/macos/koma.app"
           test -d "$APP"
           EXEC=$(plutil -extract CFBundleExecutable raw "$APP/Contents/Info.plist")
           test -x "$APP/Contents/MacOS/$EXEC"
@@ -91,12 +91,12 @@ jobs:
 
       - name: Package and hash
         run: |
-          APP="src-tauri/target/release/bundle/macos/koma.app"
+          APP="target/release/bundle/macos/koma.app"
           ditto -c -k --keepParent "$APP" koma.app.zip
           shasum -a 256 koma.app.zip > koma.app.zip.sha256
-          cp src-tauri/target/release/bundle/macos/koma.app.tar.gz koma.app.tar.gz
-          cp src-tauri/target/release/bundle/macos/koma.app.tar.gz.sig koma.app.tar.gz.sig
-          DMG=$(ls src-tauri/target/release/bundle/dmg/koma_*.dmg | head -1)
+          cp target/release/bundle/macos/koma.app.tar.gz koma.app.tar.gz
+          cp target/release/bundle/macos/koma.app.tar.gz.sig koma.app.tar.gz.sig
+          DMG=$(ls target/release/bundle/dmg/koma_*.dmg | head -1)
           test -f "$DMG"
           echo "DMG=$DMG" >> "$GITHUB_ENV"
           cat koma.app.zip.sha256
