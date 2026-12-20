@@ -50,7 +50,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "PENDING_GENERATE_WITH_TAURI_SIGNER",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU2REE3MzE0QUZGOUY3NkEKUldScTkvbXZGSFBhVmo4eW9RS1FpMjc0anZKNDlQSmpUcnhDaVRRSThzZEV0VGJFa2tPaDBNQzIK%",
       "endpoints": [
         "https://github.com/qunm00/koma/releases/latest/download/latest.json"
       ]
